@@ -1,0 +1,106 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+
+// 把 release APK 里的 classes.dex（以及可选的 lib/arm64-v8a）和 boxplugin.json
+// 打包成 BlackBox 插件 zip。
+//
+// 关键点：不要在 Zip 任务的 from { } 里读取 assembleRelease 的 outputs。
+// Gradle 会在任务依赖解析阶段就执行 from 的 source closure，此时 APK 还没生成，
+// 于是永远拿到 0 个 APK。这里改用 doLast 手动写 zip，确保 assembleRelease 已完成。
+ext.registerPluginPackageTask = { Map config = [:] ->
+    def taskName = config.taskName ?: 'packagePlugin'
+    def archiveName = config.archiveName ?: "${project.name}.zip"
+    def includeNativeLibraries = config.includeNativeLibraries ?: false
+
+    // 配置期就把要用到的值取出来存成本地变量。
+    // 不能在 doLast 里访问 project（project.file / project.layout 等）：
+    // 那属于「任务执行期引用 Project」，配置缓存会判定为违规，每次构建都
+    // 放弃缓存条目（gradle.properties 里已开 build cache / configuration cache）。
+    //
+    // 注意：这里是「脚本求值期」，本脚本是在项目 evaluate 期间被 apply 的，
+    // 此刻 AGP 还没注册 assembleRelease（要等 afterEvaluate），所以
+    // tasks.named('assembleRelease') 只能放在下面 tasks.register 的配置闭包里
+    // —— 那个闭包是惰性的，执行时机才在 AGP 建完任务之后。
+    def buildDirProvider = project.layout.buildDirectory
+    def pluginJsonFile = project.file(config.pluginJson ?: 'src/main/plugin/boxplugin.json')
+
+    def copyZipEntry = { ZipFile zipIn, ZipEntry entry, ZipOutputStream zipOut ->
+        zipOut.putNextEntry(new ZipEntry(entry.name))
+        zipIn.getInputStream(entry).withCloseable { input ->
+            input.transferTo(zipOut)
+        }
+        zipOut.closeEntry()
+    }
+
+    project.tasks.register(taskName) {
+        group = 'build'
+        description = "Packages ${archiveName} from the release APK."
+
+        dependsOn project.tasks.named('assembleRelease')
+
+        doLast {
+            File buildDir = buildDirProvider.get().asFile
+            File apkDir = new File(buildDir, 'outputs/apk/release')
+            File[] apkFiles = apkDir.listFiles()
+            List<File> apks = (apkFiles == null ? [] : apkFiles.toList())
+                    .findAll { it.isFile() && it.name.endsWith('.apk') }
+
+            if (apks.size() != 1) {
+                throw new GradleException(
+                        "Expected exactly one release APK in ${apkDir}, but found: ${apks.size()}"
+                )
+            }
+            File apk = apks.first()
+
+            File outputDir = new File(buildDir, 'outputs/plugin')
+            if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
+                throw new GradleException("Unable to create ${outputDir}")
+            }
+            File outputFile = new File(outputDir, archiveName)
+            outputFile.delete()
+
+            new ZipOutputStream(outputFile.newOutputStream()).withCloseable { ZipOutputStream zipOut ->
+                new ZipFile(apk).withCloseable { ZipFile zipIn ->
+                    ZipEntry dex = zipIn.getEntry('classes.dex')
+                    if (dex == null) {
+                        throw new GradleException("classes.dex not found in ${apk}")
+                    }
+                    copyZipEntry(zipIn, dex, zipOut)
+
+                    if (includeNativeLibraries) {
+                        def entries = zipIn.entries()
+                        while (entries.hasMoreElements()) {
+                            ZipEntry entry = entries.nextElement()
+                            if (!entry.isDirectory() && entry.name.startsWith('lib/arm64-v8a/')) {
+                                copyZipEntry(zipIn, entry, zipOut)
+                            }
+                        }
+                    }
+
+                    // assets/ 也随插件下发：插件没有资源表（没有 apk / resources.arsc），
+                    // 但 zip 会被原样解压到 <pluginDir>，插件可以直接读
+                    // <pluginDir>/assets/... 里的图片等素材（见 plugin-mc 的 ModuleRes）。
+                    def assetEntries = zipIn.entries()
+                    while (assetEntries.hasMoreElements()) {
+                        ZipEntry entry = assetEntries.nextElement()
+                        if (!entry.isDirectory() && entry.name.startsWith('assets/')) {
+                            copyZipEntry(zipIn, entry, zipOut)
+                        }
+                    }
+                }
+
+                if (!pluginJsonFile.isFile()) {
+                    throw new GradleException("boxplugin.json not found: ${pluginJsonFile}")
+                }
+                zipOut.putNextEntry(new ZipEntry('boxplugin.json'))
+                pluginJsonFile.withInputStream { input ->
+                    input.transferTo(zipOut)
+                }
+                zipOut.closeEntry()
+            }
+
+            logger.lifecycle("Packaged plugin: ${outputFile}")
+        }
+    }
+}

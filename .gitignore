@@ -1,0 +1,12 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+.cxx
+
+
+/plugin-mc
+/mc-build-install.sh
+/plugin-cfxf
+/cfxf-build-install.sh

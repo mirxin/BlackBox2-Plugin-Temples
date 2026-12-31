@@ -1,0 +1,22 @@
+{
+  "apiVersion": 1,
+  "enabled": true,
+  "modules": [
+    {
+      "id": "qqpatch",
+      "apk": "qqpatch.apk",
+      "enabled": true,
+      "scope": {
+        "packages": ["com.tencent.mobileqq", "com.tencent.tim"],
+        "processes": ["*"]
+      }
+    },
+    {
+      "id": "example",
+      "scope": {
+        "packages": ["cn.kuwo.player"],
+        "processes": ["cn.kuwo.player", ":remote"]
+      }
+    }
+  ]
+}

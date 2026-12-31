@@ -1,0 +1,10 @@
+{
+  "apiVersion": 2,
+  "id": "xposed",
+  "name": "Xposed",
+  "description": "Xposed 模块支持：加载 config.json 里声明的模块，并在主进程提供模块管理界面",
+  "versionCode": 2,
+  "dex": "classes.dex",
+  "clientEntryClass": "com.blackbox.plugin.xposed.ClientEntry",
+  "mainEntryClass": "com.blackbox.plugin.xposed.MainEntry"
+}

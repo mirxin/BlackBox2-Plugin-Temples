@@ -1,0 +1,53 @@
+// box-plugins 独立插件工程。
+//
+// 插件需要 compileOnly 宿主模块（box-share / box-client / box-server / box-native），
+// 这里把宿主对应库模块按源码 include 进来（projectDir 指回 ../Bcore/...），
+// 保持与外层工程完全相同的 Gradle 模块路径（:Bcore:box-share 等），
+// 这样各插件 build.gradle 里的 compileOnly project(':Bcore:xxx') 无需改动。
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+rootProject.name = "box-plugins"
+
+// 插件模块（源码就在 box-plugins/plugin-*）
+include ':plugin-kirito'
+include ':plugin-boxdebug'
+include ':plugin-example'
+include ':plugin-xposed'
+include ':plugin-cfxf'
+include ':plugin-mc'
+
+project(':plugin-kirito').projectDir = file('plugin-kirito')
+project(':plugin-boxdebug').projectDir = file('plugin-boxdebug')
+project(':plugin-example').projectDir = file('plugin-example')
+project(':plugin-xposed').projectDir = file('plugin-xposed')
+project(':plugin-cfxf').projectDir = file('plugin-cfxf')
+project(':plugin-mc').projectDir = file('plugin-mc')
+
+// 宿主库模块（只 include 插件编译需要的部分，路径指向外层 BlackBox 仓库）
+include ':Bcore'
+include ':Bcore:android-mirror'
+include ':Bcore:lib-lsplant'
+include ':Bcore:box-share'
+include ':Bcore:box-client'
+include ':Bcore:box-server'
+include ':Bcore:box-native'
+
+project(':Bcore').projectDir = file('../Bcore')
+project(':Bcore:android-mirror').projectDir = file('../Bcore/android-mirror')
+project(':Bcore:lib-lsplant').projectDir = file('../Bcore/lib-lsplant')
+project(':Bcore:box-share').projectDir = file('../Bcore/box-share')
+project(':Bcore:box-client').projectDir = file('../Bcore/box-client')
+project(':Bcore:box-server').projectDir = file('../Bcore/box-server')
+project(':Bcore:box-native').projectDir = file('../Bcore/box-native')
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        maven { url = 'https://maven.aliyun.com/repository/google' }
+        maven { url = 'https://maven.aliyun.com/repository/central' }
+        maven { url = 'https://maven.aliyun.com/repository/public' }
+        google()
+        mavenCentral()
+        maven { url = 'https://jitpack.io' }
+    }
+}

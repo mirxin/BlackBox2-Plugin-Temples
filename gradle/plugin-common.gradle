@@ -1,0 +1,122 @@
+// plugins/ 下每个插件模块共用的构建约定。
+//
+// 用法（插件模块的 build.gradle）：
+//
+//     plugins { id 'com.android.application' }
+//
+//     // 必填：插件 ID。必须与 boxplugin.json 的 "id"、产物 zip 文件名一致。
+//     ext.pluginId = 'kirito'
+//
+//     android { namespace = 'com.example.plugin' }
+//
+//     apply from: rootProject.file('gradle/plugin-common.gradle')
+//
+// 本脚本负责：SDK/Java 版本、abiFilters、可选的 native 编译、compileOnly 依赖、
+// 以及调用 package-plugin.gradle 生成 plugins/<id>.zip。
+//
+// 两条硬约定（与宿主的关系）：
+//   1. 插件**只**用 compileOnly 依赖宿主模块：插件 dex 在宿主的 DexClassLoader 里运行，
+//      若把 box-share / box-client / box-native 打进来，就会出现两份 BlackBoxPlugin /
+//      两份 hook 类，与宿主里的 PluginManager 类型不匹配（instanceof 直接失败）。
+//      运行期所需类一律由宿主提供。
+//   2. 插件产物是 zip（classes.dex + boxplugin.json [+ lib/arm64-v8a]），不是 APK。
+
+def pluginId = project.ext.has('pluginId') ? project.ext.pluginId : project.name
+
+// 有 src/main/cpp/CMakeLists.txt 才编 native；纯 Java 插件（如 boxdebug）不用声明任何开关。
+def hasNative = project.file('src/main/cpp/CMakeLists.txt').isFile()
+
+android {
+    compileSdk = rootProject.ext.compileSdkVersion
+    buildToolsVersion = rootProject.ext.buildToolsVersion
+
+    defaultConfig {
+        // 插件不会被安装成独立 APK，applicationId/versionName/versionCode 都只是占位：
+        // 打包脚本只从产物 APK 里取 classes.dex，清单根本不参与运行。
+        // 真正对外的是 boxplugin.json 里的 id 与 versionCode。
+        applicationId = "blackbox.plugin.${pluginId}"
+        minSdk = rootProject.ext.minSdkVersion
+        targetSdk = rootProject.ext.targetSdkVersion
+        versionCode = 1
+        versionName = '1.0'
+
+        // 宿主只支持 arm64-v8a（见根 gradle.properties / 各模块 abiFilters）。
+        ndk {
+            abiFilters = ['arm64-v8a']
+        }
+
+        if (hasNative) {
+            externalNativeBuild {
+                cmake {
+                    // -DANDROID_STL=c++_shared：Dobby 以 shared 形式编进插件，
+                    // 宿主 APK 已 pickFirst 了 libc++_shared.so，插件目录里也带一份，
+                    // 两处同名同版本，运行期不会冲突。
+                    cppFlags '-std=c++17'
+                    arguments = [
+                            "-DANDROID_STL=c++_shared",
+                            "-DDOBBY_DEBUG=OFF",
+                            "-DDOBBY_GENERATE_SHARED=ON",
+                            "-DNearBranch=ON",
+                            "-DFullFloatingPointRegisterPack=OFF",
+                            "-DPlugin.SymbolResolver=ON",
+                            "-DPlugin.ImportTableReplace=OFF",
+                            "-DPlugin.Android.BionicLinkerUtil=OFF",
+                            "-DBUILD_EXAMPLE=OFF",
+                            "-DBUILD_TEST=OFF"
+                    ]
+                }
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // 插件不跑 R8：宿主按 boxplugin.json 里的入口类名字符串反射加载，
+            // 一旦混淆掉 com.xxx.Entry 或插件 ABI 的类名，运行期直接 ClassNotFoundException。
+            minifyEnabled = false
+        }
+        debug {
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    if (hasNative) {
+        externalNativeBuild {
+            cmake {
+                path file('src/main/cpp/CMakeLists.txt')
+                version = rootProject.ext.cmakeVersion
+            }
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            // 插件里的 native 库会随 zip 下发，宿主合并时可能与本模块的 prefab
+            // 产物同名（Dobby 以 shared 编译时最典型），统一保留第一份。
+            pickFirsts.add('**/libc++_shared.so')
+        }
+    }
+}
+
+dependencies {
+    // 见文件头约定 1：宿主提供运行期类，插件只在编译期可见。
+    // box-share 是插件 ABI 的家（BlackBoxPlugin / PluginApi / PluginEvent 都在
+    // xin.micro.blackbox.share.plugins），任何插件都必须能编译期看到它；
+    // box-client / box-native 只在写虚拟进程逻辑或调 lsplant 时才需要。
+    compileOnly project(':Bcore:box-share')
+    compileOnly project(':Bcore:box-server')
+    compileOnly project(':Bcore:box-client')
+    compileOnly project(':Bcore:box-native')
+}
+
+apply from: rootProject.file('gradle/package-plugin.gradle')
+
+project.ext.registerPluginPackageTask.call([
+        archiveName          : "${pluginId}.zip",
+        includeNativeLibraries: hasNative
+])

@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 插件 ID：必须与 src/main/plugin/boxplugin.json 的 "id" 和产物 zip 文件名一致。
+ext.pluginId = 'boxdebug'
+
+android {
+    namespace = 'com.boxdebug'
+}
+
+// 本模块自带 native 层（src/main/cpp/libboxdebug.so，内含 Dobby），
+// plugin-common.gradle 会据此编译并打包 lib/arm64-v8a。
+apply from: rootProject.file('gradle/plugin-common.gradle')

@@ -1,0 +1,22 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 插件 ID：必须与 src/main/plugin/boxplugin.json 的 "id" 和产物 zip 文件名一致。
+ext.pluginId = 'xposed'
+
+android {
+    namespace = 'com.blackbox.plugin.xposed'
+
+    // 插件里带 de.robv.android.xposed.* —— 这是**给别的模块用**的编译期 API。
+    // 若打包成 jar，被插件自身的 R8 改名就会破坏模块兼容性；这里按约定插件不跑 R8
+    // （见 gradle/plugin-common.gradle），所以不需要额外规则。
+
+}
+
+// native 只有一个小库（libxposed.so，src/main/cpp/check_jni.c）：关掉本进程的
+// ART CheckJNI —— 模块的 native 代码普遍不是 CheckJNI-clean 的，宿主是 debuggable
+// 包会让访客进程带着 -Xcheck:jni，模块第一条越界 JNI 调用就把进程 abort 掉。
+// 符号解析用 xDL（Bcore/box-native/xDL，MIT，编进本插件的 libxposed.so）。
+// Xposed 的方法 hook 仍然走宿主的 lsplant，不在这里。
+apply from: rootProject.file('gradle/plugin-common.gradle')

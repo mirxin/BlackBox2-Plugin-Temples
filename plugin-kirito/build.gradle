@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 插件 ID：必须与 src/main/plugin/boxplugin.json 的 "id" 和产物 zip 文件名一致。
+// 宿主 PluginManager 会校验 id == zip 文件名，不一致直接拒绝加载。
+ext.pluginId = 'kirito'
+
+android {
+    namespace = 'com.kirito.plugin'
+}
+
+// SDK/Java 版本、abiFilters、native 编译、compileOnly 依赖、packagePlugin 全部在这里。
+apply from: rootProject.file('gradle/plugin-common.gradle')

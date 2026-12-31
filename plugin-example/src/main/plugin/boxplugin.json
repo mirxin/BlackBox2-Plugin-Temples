@@ -1,0 +1,11 @@
+{
+  "apiVersion": 2,
+  "id": "example",
+  "name": "Example",
+  "description": "插件模板：三个进程入口 + 自带 native 库 + 打印全部 PluginEvent，复制本目录即可开新插件",
+  "versionCode": 2,
+  "dex": "classes.dex",
+  "clientEntryClass": "com.example.plugin.ClientEntry",
+  "mainEntryClass": "com.example.plugin.MainEntry",
+  "serviceEntryClass": "com.example.plugin.ServiceEntry"
+}

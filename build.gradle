@@ -1,0 +1,37 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.aliyun.com/repository/google' }
+        maven { url = 'https://maven.aliyun.com/repository/central' }
+        maven { url = 'https://maven.aliyun.com/repository/public' }
+        google()
+        mavenCentral()
+        maven { url = 'https://jitpack.io' }
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.2.1'
+    }
+}
+
+// 独立插件工程 box-plugins：host 的库模块以源码方式 include 进来（见 settings.gradle），
+// 这里必须补齐 host 各模块 build.gradle 用到的 rootProject.ext 变量。
+ext {
+    versionName = '1.0'
+    versionCode = 1
+
+    compileSdkVersion = 37
+    targetSdkVersion = 34
+    minSdk = 23
+    minSdkVersion = 23
+    buildToolsVersion = "37.0.0"
+    ndkVersion = "28.2.13676358"
+    cmakeVersion = "3.22.1"
+    hiddenApiBypassVersion = '6.2'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}

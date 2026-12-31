@@ -1,0 +1,13 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 插件模板。开新插件时：复制整个 plugin-example 目录 → 改 pluginId、namespace、
+// java 包名、boxplugin.json 的 id/name 与三个 *EntryClass，其余保持默认。
+ext.pluginId = 'example'
+
+android {
+    namespace = 'com.example.plugin'
+}
+
+apply from: rootProject.file('gradle/plugin-common.gradle')

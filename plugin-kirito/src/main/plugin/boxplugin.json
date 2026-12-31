@@ -1,0 +1,9 @@
+{
+  "apiVersion": 2,
+  "id": "kirito",
+  "name": "Kirito",
+  "description": "QQ 相关的检测修补：类名兼容、腾讯系方法/字段 hook（含 DexKit 兜底定位）",
+  "versionCode": 3,
+  "dex": "classes.dex",
+  "clientEntryClass": "com.kirito.plugin.Entry"
+}

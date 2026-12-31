@@ -1,0 +1,9 @@
+{
+  "apiVersion": 2,
+  "id": "boxdebug",
+  "name": "BoxDebug",
+  "description": "全屏调试浮窗：同一时刻只保留一个 Debug，多进程时手动选择调试目标；Java 空间搜索类、Hook 方法（参数完整显示，收藏的类与方法跨启动保存）；Native 空间浏览 so 库与符号、Hook 原生函数、搜索/查看/修改内存并查看附近内存。音量+显示，音量-隐藏",
+  "versionCode": 6,
+  "dex": "classes.dex",
+  "clientEntryClass": "com.boxdebug.Entry"
+}
